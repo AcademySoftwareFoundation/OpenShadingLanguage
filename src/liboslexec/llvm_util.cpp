@@ -1643,8 +1643,15 @@ LLVM_Util::make_jit_execengine(std::string* err, TargetISA requestedISA,
         OSL_ASSERT(m_llvm_module != nullptr);
         OSL_DEV_ONLY(std::cout << "debugging symbols" << std::endl);
 
-        module()->addModuleFlag(llvm::Module::Error, "Debug Info Version",
-                                llvm::DEBUG_METADATA_VERSION);
+        // clang 23 writes its own "Debug Info Version" module flag into the
+        // bitcode it emits for the Windows MSVC target, even with no -g, so
+        // the shadeops bitcode may already have one. The verifier rejects a
+        // module with two flags of the same name ("module flag identifiers
+        // must be unique"). Only add ours if the module doesn't have one.
+        if (!module()->getModuleFlag("Debug Info Version")) {
+            module()->addModuleFlag(llvm::Module::Error, "Debug Info Version",
+                                    llvm::DEBUG_METADATA_VERSION);
+        }
 
         OSL_MAYBE_UNUSED unsigned int modulesDebugInfoVersion = 0;
         if (auto* Val = llvm::mdconst::dyn_extract_or_null<llvm::ConstantInt>(

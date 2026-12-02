@@ -130,3 +130,34 @@ function ( EMBED_LLVM_BITCODE_IN_CPP src_list suffix output_name list_to_append_
     set ( ${list_to_append_cpp} ${${list_to_append_cpp}} ${src_bc_cpp} PARENT_SCOPE )
 
 endfunction ( )
+
+
+# Bitcode is compiled by LLVM's clang against the MSVC STL headers. Warn if
+# this STL's yvals_core.h demands a newer clang (its STL1000 check) than LLVM.
+function (check_msvc_stl_clang_version)
+    if (NOT MSVC)
+        return ()
+    endif ()
+    get_filename_component (msvc_tools_dir "${CMAKE_CXX_COMPILER}/../../../.." ABSOLUTE)
+    find_file (yvals_core yvals_core.h
+               HINTS "${msvc_tools_dir}/include" $ENV{INCLUDE}
+               NO_DEFAULT_PATH NO_CACHE)
+    if (NOT yvals_core)
+        return ()
+    endif ()
+    file (STRINGS "${yvals_core}" req REGEX "expected Clang [0-9]+")
+    if (req MATCHES "expected Clang ([0-9]+)"
+        AND LLVM_VERSION VERSION_LESS CMAKE_MATCH_1)
+        message (WARNING
+            "${ColorYellow}"
+            "The MSVC STL (${yvals_core}) requires clang ${CMAKE_MATCH_1} or "
+            "newer, but LLVM bitcode will be compiled with LLVM "
+            "${LLVM_VERSION}'s clang. The build defines "
+            "_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH to get past the STL's "
+            "version check, but this combination may fail to compile. "
+            "Consider LLVM ${CMAKE_MATCH_1}+ or an older MSVC toolset."
+            "${ColorReset}\n")
+    endif ()
+endfunction ()
+
+check_msvc_stl_clang_version ()

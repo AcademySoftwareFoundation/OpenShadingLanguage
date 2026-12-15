@@ -244,7 +244,7 @@ if (USE_LLVM_BITCODE)
         # retrieve it through the shading system. But for testing purposes it is
         # handy to make the PTX available offline.
         install (FILES ${shadeops_cuda_ptx}
-            DESTINATION ${OSL_PTX_INSTALL_DIR})
+            DESTINATION ${OSL_PTX_INSTALL_RELDIR})
 
     endif ()
     # Also compile llvm_ops.cpp as a native object so that generated shader
@@ -523,8 +523,8 @@ foreach(batched_target ${BATCHED_TARGET_LIST})
 
     target_include_directories (${batched_target_lib}
         PUBLIC
-            ${CMAKE_INSTALL_FULL_INCLUDEDIR}
-            ${IMATH_INCLUDES}
+            ${OSL_BUILD_INCLUDE_DIRS}
+            ${OSL_INSTALL_INCLUDE_DIR}
         PRIVATE
             ${ROBINMAP_INCLUDES}
         )
@@ -545,8 +545,8 @@ configure_file (buildopts.h.in "${CMAKE_CURRENT_BINARY_DIR}/buildopts.h" @ONLY)
 add_library (${local_lib} ${lib_src})
 target_include_directories (${local_lib}
     PUBLIC
-        ${CMAKE_INSTALL_FULL_INCLUDEDIR}
-        ${IMATH_INCLUDES}
+        ${OSL_BUILD_INCLUDE_DIRS}
+        ${OSL_INSTALL_INCLUDE_DIR}
     PRIVATE
         "${PROJECT_SOURCE_DIR}/src/liboslcomp"
         "${CMAKE_CURRENT_BINARY_DIR}"

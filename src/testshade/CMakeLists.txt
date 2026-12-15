@@ -72,7 +72,7 @@ if (OSL_USE_OPTIX)
     # Install the PTX files in a fixed location so that they can be
     # loaded at run time
     install (FILES ${ptx_list}
-             DESTINATION ${OSL_PTX_INSTALL_DIR})
+             DESTINATION ${OSL_PTX_INSTALL_RELDIR})
 endif()
 
 set ( rs_srcs

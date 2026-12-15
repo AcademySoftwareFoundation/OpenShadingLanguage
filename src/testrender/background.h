@@ -74,9 +74,18 @@ struct Background {
                 for (int x = 0; x < res; x++)
                     cols[i - res + x] /= cols[i - 1];
         }
-        // normalize the pdf across all scanlines
-        for (int y = 0; y < res; y++) {
-            rows[y] /= rows[res - 1];
+        if (rows[res - 1] > 0) {
+            // normalize the pdf across all scanlines
+            for (int y = 0; y < res; y++)
+                rows[y] /= rows[res - 1];
+        } else {
+            // The background is entirely black, so there is no distribution to
+            // normalize. Use a uniform one so that sampling stays well defined.
+            for (int y = 0, i = 0; y < res; y++) {
+                rows[y] = float(y + 1) / res;
+                for (int x = 0; x < res; x++, i++)
+                    cols[i] = float(x + 1) / res;
+            }
         }
 
         // both eval and sample below return a "weight" that is
@@ -85,7 +94,10 @@ struct Background {
             float row_pdf = rows[y] - (y > 0 ? rows[y - 1] : 0.0f);
             for (int x = 0; x < res; x++, i++) {
                 float col_pdf = cols[i] - (x > 0 ? cols[i - 1] : 0.0f);
-                values[i] /= row_pdf * col_pdf * invjacobian;
+                float pdf     = row_pdf * col_pdf * invjacobian;
+                // Entries that can never be sampled (black, or too dim to
+                // register in the cdf) must not divide by zero.
+                values[i] = pdf > 0 ? values[i] / pdf : Vec3(0, 0, 0);
             }
         }
 #if 0  // DEBUG: visualize importance table

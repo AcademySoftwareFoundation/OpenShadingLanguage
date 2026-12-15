@@ -217,6 +217,18 @@ The OSL open source distribution consists of the following components:
   closures should be evaluated and integrated (including with multiple
   importance sampling).
 
+  The testrender core is also available as the reusable `libtestrender`
+  library.  It is built along with the `testrender` executable, but pass
+  `-DOSL_BUILD_TESTRENDER_LIB=ON` to install it, along with the
+  `OSL::libtestrender` CMake target and the `OSL/testrender.h` session API.
+  The API supports incremental, per-sample rendering, so embedding
+  applications can display a progressively refined preview without
+  re-rendering the whole image.  `libtestrender` is independent of the
+  `testrender` executable and does not require the XML scene parser.  It is
+  CPU only: `OSL_BUILD_TESTRENDER_LIB` cannot be combined with
+  `OSL_USE_OPTIX`, and OptiX builds compile the core sources directly into the
+  `testrender` executable instead of building the library.
+
 * A few sample shaders.
 
 * Documentation -- at this point consisting of the OSL language

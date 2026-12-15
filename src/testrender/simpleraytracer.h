@@ -4,9 +4,11 @@
 
 #pragma once
 
+#include <atomic>
 #include <map>
 #include <memory>
 #include <unordered_map>
+#include <vector>
 
 #include <OpenImageIO/imagebuf.h>
 
@@ -86,10 +88,21 @@ public:
 
     virtual void parse_scene_xml(const std::string& scenefile);
     virtual void prepare_render();
+    void prepare_background();
     void prepare_lights();
     void prepare_geometry();
     virtual void warmup() {}
     virtual void render(int xres, int yres);
+
+    // Render a range of samples per pixel, accumulating into pixelbuf.  This
+    // is the incremental entry point used by interactive previews: call it
+    // repeatedly with consecutive sample ranges after reset_accumulation().
+    virtual void render_samples(int xres, int yres, int sample_begin,
+                                int sample_count);
+    void reset_accumulation();
+    void cancel_render() { m_cancel_requested = true; }
+    void reset_cancel() { m_cancel_requested = false; }
+    bool cancel_requested() const { return m_cancel_requested; }
     virtual void clear();
 
     // After render, get the pixels into pixelbuf, if they aren't already.
@@ -139,6 +152,10 @@ private:
     class ErrorHandler;  // subclass ErrorHandler for SimpleRaytracer
     std::unique_ptr<OIIO::ErrorHandler> m_errhandler;
     bool m_had_error = false;
+
+    // Progressive rendering state.
+    std::vector<int> m_sample_counts;
+    std::atomic<bool> m_cancel_requested { false };
 
     // Named transforms
     typedef std::map<ustringhash, std::shared_ptr<Transformation>> TransformMap;
@@ -196,7 +213,7 @@ private:
                          int bounce = -1);
     Color3 subpixel_radiance(float x, float y, Sampler& sampler,
                              ShadingContext* ctx);
-    Color3 antialias_pixel(int x, int y, ShadingContext* ctx);
+    Color3 sample_pixel(int x, int y, int sample_index, ShadingContext* ctx);
 
     friend class ErrorHandler;
 };

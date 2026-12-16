@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 <!-- Copyright Contributors to the Open Shading Language Project. -->
 
-Release 1.16 (Dec 10?, 2026) -- compared to 1.15
+Release 1.16 (Dec 16, 2026) -- compared to 1.15
 -------------------------------------------------------------
 - Beta 1: Nov 17, 2026
 - Release candidate 1 (1.16.1.0-RC1): Dec 4, 2026
+- Official release v1.16.2.0: Dec 16, 2026
 
 ### New minimum dependencies, toolchain, and compatibility changes:
   - Remove support for the deprecated Intel `icc` classic compiler [#2075](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2075)
@@ -43,7 +44,8 @@ Release 1.16 (Dec 10?, 2026) -- compared to 1.15
 ### 🚀  OptiX GPU rendering
   - *optix*: Improve CUDA/LLVM compatibility: stub the CUDA 13-removed `texture_fetch_functions.h` and supply CUDA 13.2 `rsqrt` support for older clang (removing the configure-time rejection of CUDA >= 13.2 with LLVM < 22.1.2), hide the `__noinline__` macro while preloading standard headers for LLVM < 18, and fix the `OSL_EXTRA_NVCC_ARGS` cache variable. [#2181](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2181) (by @tgrant-nv / Tim Grant)
   - *optix*: Let LLVM choose the PTX ISA version instead of forcing PTX 5.0, which is invalid for newer targets such as sm_75. [#2166](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2166) (by @tgrant-nv / Tim Grant) (1.16.0.0, 1.15.8.0) Then add a `CUDA_PTX_MIN_VERSION` CMake cache variable (default 60) setting the minimum PTX ISA version for LLVM output, to work around LLVM versions that emit instructions not supported by the ISA version they chose. [#2215](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2215) (by @chellmuth / Chris Hellmuth)
-  - *optix*: Fixes for LLVM/clang 23: use the NVPTX target machine's DataLayout for all modules, and keep LLVM 23 dead-argument elimination from dropping shadeop call arguments [#2202](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2202) (by @tgrant-nv / Tim Grant); use the `constexpr` `Hashes` variables in clang-compiled device code, avoiding "symbol multiply defined" link errors [#2200](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2200) (by @ansono / Oscar Anson); give OptiX group functions matching target attributes so shadeops and rend_lib functions are inlined again [#2211](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2211) (by @ansono / Oscar Anson) (1.16.0.0, 1.15.9.0)
+  - *optix*: Fixes for LLVM/clang 23: use the NVPTX target machine's DataLayout for all modules, and keep LLVM 23 dead-argument elimination from dropping shadeop call arguments [#2202](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2202) (by @tgrant-nv / Tim Grant) (1.16.0.0, 1.15.9.0); use the `constexpr` `Hashes` variables in clang-compiled device code, avoiding "symbol multiply defined" link errors [#2200](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2200) (by @ansono / Oscar Anson) (1.16.0.0, 1.15.9.0); give OptiX group functions matching target attributes so shadeops and rend_lib functions are inlined again [#2211](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2211) (by @ansono / Oscar Anson) (1.16.0.0, 1.15.9.0).
+  - *optix*: Fixes for LLVM/clang 23: Keep shader group results consistent with older LLVM versions by restoreing flushing of denormals to zero (LLVM 23 ignored the attributes OSL was setting), keep LLVM 23 from inlining library functions that older versions did not, and avoid approximate division and square root in inlined library code. Also fix the `CUDA_NO_FTZ` CMake option, which had no effect on shader groups because of a misspelled macro. [#2212](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2212) (by @ansono / Oscar Anson) (1.16.0.0)
 
 ### 🐛/🔧  Internals: fixes, improvements, and developer concerns
   - *fix*: Validate op argument counts when loading .oso files, against min/max arity now recorded in the central opcode table, so a corrupt or malicious .oso can no longer violate the assumptions of downstream code generation and constant folding (which previously only debug-asserted). [#2231](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2231) (by @lgritz / Larry Gritz)

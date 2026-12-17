@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // https://github.com/AcademySoftwareFoundation/OpenShadingLanguage
 
+// #define OSL_DEV 1
 
 #include <cinttypes>
 #include <memory>
@@ -37,6 +38,7 @@ OSL_GCC_PRAGMA(GCC diagnostic ignored "-Wmaybe-uninitialized")
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/Intrinsics.h>
+#include <llvm/IR/IntrinsicsAArch64.h>
 #include <llvm/IR/IntrinsicsX86.h>
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/LegacyPassManager.h>
@@ -1175,10 +1177,20 @@ populateCpuFeatures()
 {
 #if OSL_LLVM_VERSION >= 190
     sCpuFeatures = llvm::sys::getHostCPUFeatures();
-    return true;
+    bool ok      = true;
 #else
-    return llvm::sys::getHostCPUFeatures(sCpuFeatures);
+    bool ok = llvm::sys::getHostCPUFeatures(sCpuFeatures);
 #endif
+#if defined(__aarch64__) || defined(_M_ARM64)
+    // For some reason, LLVM reports them on only on Linux
+    // and not on macOS or Windows. This will probably
+    // change in the future. Since AArch64 guarantees
+    // support for this, its probably fine
+    sCpuFeatures["neon"]     = true;
+    sCpuFeatures["fp-armv8"] = true;
+    ok                       = true;
+#endif
+    return ok;
 }
 
 
@@ -1197,9 +1209,8 @@ initCpuFeatures()
 // So if you change the target cpu or features in liboslexec/CMakeList.txt
 // for any of the wide libraries, please update here to match
 static const char* target_isa_names[]
-    = { "UNKNOWN", "none",       "x64",    "SSE4.2",       "AVX",
-        "AVX2",    "AVX2_noFMA", "AVX512", "AVX512_noFMA", "host" };
-
+    = { "UNKNOWN",    "none",   "x64",          "SSE4.2", "AVX",   "AVX2",
+        "AVX2_noFMA", "AVX512", "AVX512_noFMA", "host",   "NVPTX", "NEON" };
 
 // clang: default
 // icc: default
@@ -1212,6 +1223,9 @@ static const char* required_cpu_features_by_SSE4_2[]
     = { "cx16", "fxsr", "mmx", "popcnt",
         // "sahf", // we shouldn't need/require this feature
         "sse", "sse2", "sse3", "sse4.1", "sse4.2", "ssse3", "x87" };
+
+// clang: -march=armv8-a
+static const char* required_cpu_features_by_NEON[] = { "neon", "fp-armv8" };
 
 // clang: -march=corei7-avx
 // icc: -xAVX
@@ -1310,6 +1324,7 @@ get_required_cpu_features_for(TargetISA target)
     case TargetISA::NONE: return {};
     case TargetISA::x64: return required_cpu_features_by_x64;
     case TargetISA::SSE4_2: return required_cpu_features_by_SSE4_2;
+    case TargetISA::NEON: return required_cpu_features_by_NEON;
     case TargetISA::AVX: return required_cpu_features_by_AVX;
     case TargetISA::AVX2: return required_cpu_features_by_AVX2;
     case TargetISA::AVX2_noFMA: return required_cpu_features_by_AVX2_noFMA;
@@ -1429,6 +1444,12 @@ LLVM_Util::detect_cpu_features(TargetISA requestedISA, bool no_fma)
     case TargetISA::SSE4_2:
         if (supports_isa(TargetISA::SSE4_2)) {
             m_target_isa = TargetISA::SSE4_2;
+            break;
+        }
+        OSL_FALLTHROUGH;
+    case TargetISA::NEON:
+        if (supports_isa(TargetISA::NEON)) {
+            m_target_isa = TargetISA::NEON;
             break;
         }
         OSL_FALLTHROUGH;
@@ -3570,6 +3591,19 @@ LLVM_Util::mask_as_int(llvm::Value* mask)
             llvm::Value* w4_int_mask = builder().CreateSExt(mask,
                                                             type_wide_int());
 
+            if (m_target_isa == TargetISA::NEON) {
+                // NEON has no movmskps equivalent. We have lanes are all
+                // ones or all zeros, so an AND with <1,2,4,8> and sum to
+                // get lane i in bit i.
+                const uint32_t lane_bit_values[4] = { 1, 2, 4, 8 };
+                llvm::Constant* lane_bits
+                    = llvm::ConstantDataVector::get(context(), lane_bit_values);
+                llvm::Value* weighted = builder().CreateAnd(w4_int_mask,
+                                                            lane_bits);
+                llvm::Value* sum      = builder().CreateAddReduce(weighted);
+                return sum;
+            }
+
             // Now we will use the horizontal sign extraction intrinsic
             // to build a 32 bit mask value. However the only 256bit
             // version works on floats, so we will cast from int32 to
@@ -3626,6 +3660,18 @@ LLVM_Util::mask4_as_int8(llvm::Value* mask)
             = llvm::ConstantDataVector::getSplat(4, constant_bool(false));
         return builder().CreateBitCast(op_combine_4x_vectors(mask, zero_mask4),
                                        type_int8());
+    } else if (m_target_isa == TargetISA::NEON) {
+        llvm::Value* w4_int_mask = builder().CreateSExt(mask, type_wide_int());
+        // NEON has no movmskps equivalent. We have lanes are all
+        // ones or all zeros, so an AND with <1,2,4,8> and sum to
+        // get lane i in bit i.
+        const uint32_t lane_bit_values[4] = { 1, 2, 4, 8 };
+        llvm::Constant* lane_bits
+            = llvm::ConstantDataVector::get(context(), lane_bit_values);
+        llvm::Value* weighted = builder().CreateAnd(w4_int_mask, lane_bits);
+        llvm::Value* sum      = builder().CreateAddReduce(weighted);
+        llvm::Value* sum_i8   = builder().CreateTrunc(sum, type_int8());
+        return sum_i8;
     } else {
         // Convert <4 x i1> -> <4 x i32>
         llvm::Value* w4_int_mask = builder().CreateSExt(mask, type_wide_int());

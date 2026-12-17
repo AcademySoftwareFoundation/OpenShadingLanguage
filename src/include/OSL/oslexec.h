@@ -245,7 +245,7 @@ public:
     ///    string llvm_jit_target  JIT to a specific ISA: "" or "none" means
     ///                              no special ops, "x64", "SSE4.2", "AVX",
     ///                              "AVX2", "AVX2_noFMA", "AVX512",
-    ///                              "AVX512_noFMA", or "host" means to
+    ///                              "AVX512_noFMA", "NEON", or "host" means to
     ///                              figure out what the host can do. ("")
     ///    int llvm_jit_aggressive  Use LLVM "aggressive" JIT mode. (0)
     ///    int vector_width       Vector width to allow for SIMD ops (4).

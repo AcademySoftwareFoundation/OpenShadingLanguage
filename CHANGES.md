@@ -133,6 +133,24 @@ Release 1.16 (Dec 16, 2026) -- compared to 1.15
   - *admin*: Fix link to icon used for Slack release announcements [#2070](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2070) (1.16.0.0, 1.15.2.0), and switch the release-announcement Slack action to the linuxfoundation-owned one [#2218](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2218)
   - *admin*: AI coding agent configuration: add `commit-message` [#2201](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2201) and `check-dependency-minmax` [#2195](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2195) skills (ported from OpenImageIO), fix `.claude/CLAUDE.md` import of AGENTS.md [#2191](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2191) (by @lgritz / Larry Gritz), and update AGENTS.md [#2179](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2179) (by @jinhgkim / Jinnie Kim), moving commit-message guidance out of AGENTS.md into the `commit-message` skill so it is reliably invoked [#2232](https://github.com/AcademySoftwareFoundation/OpenShadingLanguage/pull/2232) (by @lgritz / Larry Gritz)
 
+### 🤝  Contributors
+
+During the course of development of 1.16 (since splitting from the 1.15
+branch), OSL has had 19 unique contributors, of which 11 (indicated by an
+asterisk) made their first contribution to the project after the 1.15 release
+(v1.15.0.0). Some of their patches also appear in 1.15.x or 1.14.x releases
+because they were backported from main.
+
+|                     |                          |                        |
+| ------------------- | ------------------------ | ---------------------- |
+| Alejandro Conty     | Alexandru Biscoveanu (*) | Alexey Smolenchuk      |
+| Chris Hellmuth      | Doug Letterman (*)       | Jean-Francois Panisset |
+| Jinnie Kim (*)      | Jonathan Peters (*)      | Larry Gritz            |
+| Oscar Anson (*)     | Owen O'Malley (*)        | Roeland Schoukens (*)  |
+| Sergey Sharybin     | Silvia Lopez (*)         | Sv. Lockal (*)         |
+| Taraash (*)         | Thiago Ize               | Tim Grant              |
+| Tomas Davidovic (*) |                          |                        |
+
 
 ---
 

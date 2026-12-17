@@ -113,6 +113,13 @@ osl_allocate_weighted_closure_component(OpaqueExecContextPtr oec, int id,
     return comp;
 }
 
+// These two shadeops are host-only: they use std::ostringstream and call
+// print_closure(), which is never compiled to bitcode. Keep them out of the
+// embedded bitcode; the JIT calls the copies exported from liboslexec. On
+// Windows, std::ostringstream would also bring in type information that
+// refers to symbols the JIT cannot resolve.
+#ifndef OSL_COMPILING_TO_BITCODE
+
 // Deprecated, remove when conversion from ustring to ustringhash is finished
 OSL_SHADEOP const char*
 osl_closure_to_string(OpaqueExecContextPtr oec, const void* c_)
@@ -139,6 +146,8 @@ osl_closure_to_ustringhash(OpaqueExecContextPtr oec, const void* c_)
                   /*treat_ustrings_as_hash*/ true);
     return ustring(stream.str()).hash();
 }
+
+#endif  // !OSL_COMPILING_TO_BITCODE
 
 
 

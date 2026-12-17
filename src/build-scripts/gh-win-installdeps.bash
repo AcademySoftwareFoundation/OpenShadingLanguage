@@ -4,6 +4,8 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # https://github.com/AcademySoftwareFoundation/OpenShadingLanguage
 
+set -e
+
 echo "gh-win-installdeps.bash"
 env | sort
 
@@ -47,7 +49,7 @@ pip install numpy
 # Currently we are not using this, but here it is for reference:
 #
 echo "All pre-installed VCPkg installs:"
-vcpkg list
+vcpkg list || true
 echo "---------------"
 # vcpkg update
 # 
@@ -63,7 +65,7 @@ echo "---------------"
 export CMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH:$VCPKG_INSTALLATION_ROOT/installed/x64-windows-release"
 # 
 echo "All VCPkg installs:"
-vcpkg list
+vcpkg list || true
 #
 ########################################################################
 
@@ -168,14 +170,13 @@ elif [[ "$LLVM_GOOGLE_DRIVE_ID" != "" ]] ; then
         time curl $CURL_RETRY_FLAGS --insecure -L "https://drive.usercontent.google.com/download?id=${LLVM_GOOGLE_DRIVE_ID}&confirm=xxx" -o $LLVM_ZIP_FILENAME
         # When the download quota is exceeded, Google Drive returns an HTML
         # error page with HTTP status 200, so check that we got a real zip.
-        if ! unzip -tq $LLVM_ZIP_FILENAME > /dev/null ; then
+        if ! cmake -E tar xf $LLVM_ZIP_FILENAME ; then
             echo "ERROR: LLVM download from google drive is not a valid zip file."
             echo "Google Drive may have exceeded its download quota. Contents:"
             head -c 2000 $LLVM_ZIP_FILENAME
             echo
             exit 1
         fi
-        unzip $LLVM_ZIP_FILENAME > /dev/null
         rm -f $LLVM_ZIP_FILENAME
     fi
     export LLVM_ROOT=$PWD/llvm-build
@@ -190,7 +191,8 @@ mkdir -p winflexbison
 pushd winflexbison
 WFBZIP=win_flex_bison-2.5.25.zip
 curl $CURL_RETRY_FLAGS --location https://github.com/lexxmark/winflexbison/releases/download/v2.5.25/$WFBZIP -o $WFBZIP
-unzip $WFBZIP
+# Use cmake to unzip: Git for Windows no longer ships `unzip`.
+cmake -E tar xf $WFBZIP
 export FLEX_ROOT=$PWD
 export BISON_ROOT=$PWD
 ls .

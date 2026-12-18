@@ -60,7 +60,8 @@ decode_message(uint64_t format_hash, int32_t arg_count,
     int arg_index                  = 0;
     int arg_offset                 = 0;
     constexpr size_t rs_max_length = 1024;
-    char replacement_str[rs_max_length];
+    // Room for rs_max_length characters and the terminator.
+    char replacement_str[rs_max_length + 1];
     for (int j = 0; j < len;) {
         // If we encounter a '%', then we'll copy the format string to 'fmt_string'
         // and provide that to printf() directly along with a pointer to the argument
@@ -112,7 +113,7 @@ decode_message(uint64_t format_hash, int32_t arg_count,
                                sizeof(arg_value));
                         const char* arg_string = arg_value.c_str();
                         auto result = fmtformat_to_n_safe(replacement_str,
-                                                          rs_max_length + 1,
+                                                          rs_max_length,
                                                           replacement_region,
                                                           arg_string);
                         *result.out = '\0';

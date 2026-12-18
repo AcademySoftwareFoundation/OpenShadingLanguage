@@ -21,6 +21,9 @@ LIBPNG_BUILD_DIR=${LIBPNG_BUILD_DIR:=${LIBPNG_SRC_DIR}/build}
 LIBPNG_INSTALL_DIR=${LIBPNG_INSTALL_DIR:=${PWD}/ext/dist}
 #LIBPNG_CONFIG_OPTS=${LIBPNG_CONFIG_OPTS:=}
 
+# Fix old libpng which breaks against cmake 4.0 because of too-old cmake min.
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
+
 pwd
 echo "libpng install dir will be: ${LIBPNG_INSTALL_DIR}"
 

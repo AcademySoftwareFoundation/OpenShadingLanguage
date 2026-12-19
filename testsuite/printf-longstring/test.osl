@@ -1,0 +1,36 @@
+// Copyright Contributors to the Open Shading Language project.
+// SPDX-License-Identifier: BSD-3-Clause
+// https://github.com/AcademySoftwareFoundation/OpenShadingLanguage
+
+// Arguments of printf() and format() that format to 1024 characters or
+// more. The message decoder formats each argument into a buffer of that
+// size: it must not write past its end, and it cuts a longer argument.
+
+string repeat (string s, int n)
+{
+    // A loop, so that the string is built at run time and the calls to
+    // format() below are not constant folded.
+    string r = "";
+    for (int i = 0; i < n; ++i)
+        r = concat (r, s);
+    return r;
+}
+
+shader test ()
+{
+    string s1023 = repeat ("x", 1023);
+    string s1024 = concat (s1023, "y");
+    string s1030 = concat (s1024, "zzzzzz");
+
+    printf ("string of %d: %d\n", strlen(s1023), strlen(format("%s", s1023)));
+    printf ("string of %d: %d\n", strlen(s1024), strlen(format("%s", s1024)));
+    printf ("string of %d: %d\n", strlen(s1030), strlen(format("%s", s1030)));
+
+    // A number can be that long too, through its field width.
+    int n = strlen(s1030);
+    printf ("int, width 1024: %d\n", strlen(format("%1024d", n)));
+    printf ("int, width 1500: %d\n", strlen(format("%1500d", n)));
+
+    // The same through printf itself.
+    printf ("[%s]\n", s1030);
+}

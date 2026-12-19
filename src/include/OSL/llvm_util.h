@@ -237,9 +237,9 @@ public:
     static void add_global_mapping(const char* global_var_name,
                                    void* global_var_addr);
 
-    /// Check all external global variables to ensure they have
-    /// been mapped to an address, a vector is populated with
-    /// the names that are unmapped.
+    /// Check all external global variables that the module declares but
+    /// does not define, to ensure they have been mapped to an address.
+    /// A vector is populated with the names that are unmapped.
     void validate_global_mappings(
         std::vector<std::string>& names_of_unmapped_globals);
 

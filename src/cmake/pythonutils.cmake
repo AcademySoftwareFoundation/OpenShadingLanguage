@@ -209,8 +209,8 @@ macro (setup_python_module)
     # non-python libraries of the same name (which aren't prefixed by "lib"
     # on Windows).
     set_target_properties (${target_name} PROPERTIES
-            LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib/python/site-packages
-            ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib/python/site-packages
+            LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib/python/site-packages
+            ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib/python/site-packages
             )
 
     install (TARGETS ${target_name}
@@ -285,13 +285,13 @@ macro (setup_python_module_nanobind)
                            DEBUG_POSTFIX "")
 
     if (OSL_PYTHON_BINDINGS_BACKEND STREQUAL "both")
-        set (_nanobind_build_dir ${CMAKE_BINARY_DIR}/lib/python/nanobind/${lib_MODULE})
+        set (_nanobind_build_dir ${PROJECT_BINARY_DIR}/lib/python/nanobind/${lib_MODULE})
         set (_nanobind_install_dir ${PYTHON_SITE_DIR}/nanobind/${lib_MODULE})
         target_compile_definitions (${target_name}
                                     PRIVATE OSL_PY_NANOBIND_ISOLATED_PACKAGE)
         set_target_properties (${target_name} PROPERTIES OUTPUT_NAME _${lib_MODULE})
     else ()
-        set (_nanobind_build_dir ${CMAKE_BINARY_DIR}/lib/python/site-packages)
+        set (_nanobind_build_dir ${PROJECT_BINARY_DIR}/lib/python/site-packages)
         set (_nanobind_install_dir ${PYTHON_SITE_DIR}/${lib_MODULE})
         set_target_properties (${target_name} PROPERTIES OUTPUT_NAME ${lib_MODULE})
     endif ()

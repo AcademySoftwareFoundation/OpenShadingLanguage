@@ -7,6 +7,8 @@
 #include <atomic>
 #include <map>
 #include <memory>
+#include <mutex>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -33,7 +35,7 @@ public:
     // Just use 4x4 matrix for transformations
     typedef Matrix44 Transformation;
 
-    SimpleRaytracer();
+    SimpleRaytracer(bool abort_on_error = true);
     virtual ~SimpleRaytracer() {}
 
     // RendererServices support:
@@ -86,7 +88,7 @@ public:
                                ustringhash projection, float hfov, float hither,
                                float yon, int xres, int yres);
 
-    virtual void parse_scene_xml(const std::string& scenefile);
+    void parse_scene_xml(const std::string& scenefile);
     virtual void prepare_render();
     void prepare_background();
     void prepare_lights();
@@ -104,6 +106,17 @@ public:
     void reset_cancel() { m_cancel_requested = false; }
     bool cancel_requested() const { return m_cancel_requested; }
     virtual void clear();
+
+    // Add a shader group and return its index.  Used by embedders that build
+    // shader groups directly instead of going through parse_scene_xml().
+    int add_shader_group(ShaderGroupRef group, bool is_light = false);
+    void set_background_shader(int shader_id, int resolution);
+    void set_show_albedo_scale(float scale) { show_albedo_scale = scale; }
+    void set_show_globals(int mode) { show_globals = mode; }
+
+    bool had_error() const { return m_had_error; }
+    std::string last_error() const;
+    void clear_error();
 
     // After render, get the pixels into pixelbuf, if they aren't already.
     virtual void finalize_pixel_buffer() {}
@@ -151,11 +164,16 @@ private:
 
     class ErrorHandler;  // subclass ErrorHandler for SimpleRaytracer
     std::unique_ptr<OIIO::ErrorHandler> m_errhandler;
-    bool m_had_error = false;
+    std::atomic<bool> m_had_error { false };
+    bool m_abort_on_error = true;
+    mutable std::mutex m_error_mutex;
+    std::string m_last_error;
 
     // Progressive rendering state.
     std::vector<int> m_sample_counts;
     std::atomic<bool> m_cancel_requested { false };
+
+    void set_error(const std::string& message);
 
     // Named transforms
     typedef std::map<ustringhash, std::shared_ptr<Transformation>> TransformMap;

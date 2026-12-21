@@ -122,6 +122,8 @@ endif ()
 set (OSL_LIBNAME_SUFFIX "" CACHE STRING
      "Optional name appended to ${PROJECT_NAME} libraries that are built")
 option (OSL_BUILD_TESTS "Build the unit tests, testshade, testrender" ON)
+option (OSL_BUILD_TESTRENDER_LIB
+        "Install the testrender core as the reusable libtestrender library (CPU only, incompatible with OSL_USE_OPTIX)" OFF)
 set_option (OSL_TEST_CPP_BACKEND "Also run testsuite cases through the C++ source-gen backend (debug_output_cpp=3)" OFF)
 if (WIN32)
     option (USE_LLVM_BITCODE "Generate embedded LLVM bitcode" OFF)
@@ -132,6 +134,10 @@ option (OSL_BUILD_PLUGINS "Bool OSL plugins, for example OIIO plugin" ON)
 option (OSL_BUILD_SHADERS "Build shaders" ON)
 option (OSL_USE_OPTIX "Include OptiX support" OFF)
 message(STATUS "OSL_USE_OPTIX: ${OSL_USE_OPTIX}")
+if (OSL_USE_OPTIX AND OSL_BUILD_TESTRENDER_LIB)
+    message (FATAL_ERROR
+        "libtestrender is CPU only: OSL_BUILD_TESTRENDER_LIB cannot be combined with OSL_USE_OPTIX.")
+endif ()
 set (OPTIX_EXTRA_LIBS CACHE STRING "Extra lib targets needed for OptiX")
 set (CUDA_EXTRA_LIBS CACHE STRING "Extra lib targets needed for CUDA")
 set (CUDA_TARGET_ARCH "sm_60" CACHE STRING "CUDA GPU architecture (e.g. sm_50)")
@@ -280,13 +286,16 @@ add_subdirectory (src/oslinfo)
 
 if (OSL_BUILD_TESTS AND BUILD_TESTING)
     add_subdirectory (src/testshade)
+endif ()
+
+if ((OSL_BUILD_TESTS AND BUILD_TESTING) OR OSL_BUILD_TESTRENDER_LIB)
     add_subdirectory (src/testrender)
 endif ()
 
 # Namespaced aliases for consumers that embed OSL with add_subdirectory() /
 # FetchContent.  Installed packages expose the same names through
 # OSLTargets.cmake.
-foreach (_osl_target oslcomp oslquery oslexec oslnoise)
+foreach (_osl_target oslcomp oslquery oslexec oslnoise libtestrender)
     if (TARGET ${_osl_target} AND NOT TARGET OSL::${_osl_target})
         add_library (OSL::${_osl_target} ALIAS ${_osl_target})
     endif ()

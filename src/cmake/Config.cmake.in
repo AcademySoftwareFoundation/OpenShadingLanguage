@@ -17,6 +17,11 @@ if (NOT @BUILD_SHARED_LIBS@)
     find_dependency(pugixml)
 endif ()
 
+# libtestrender's static link interface references Threads::Threads.
+if (@OSL_BUILD_TESTRENDER_LIB@)
+    find_dependency(Threads)
+endif ()
+
 # Compute the installation prefix relative to this file
 get_filename_component(_IMPORT_PREFIX "${CMAKE_CURRENT_LIST_DIR}/../../../" ABSOLUTE)
 

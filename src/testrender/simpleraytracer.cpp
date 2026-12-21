@@ -66,9 +66,11 @@ public:
         OIIO::ErrorHandler::operator()(errcode, msg);
         const int level = errcode & 0xffff0000;
         if (level == OIIO::ErrorHandler::EH_ERROR
-            || level == OIIO::ErrorHandler::EH_SEVERE)
+            || level == OIIO::ErrorHandler::EH_SEVERE) {
             m_rend.m_had_error = true;
-        if (level == OIIO::ErrorHandler::EH_SEVERE)
+            m_rend.set_error(msg);
+        }
+        if (level == OIIO::ErrorHandler::EH_SEVERE && m_rend.m_abort_on_error)
             exit(EXIT_FAILURE);
     }
 
@@ -78,7 +80,8 @@ private:
 
 
 
-SimpleRaytracer::SimpleRaytracer()
+SimpleRaytracer::SimpleRaytracer(bool abort_on_error)
+    : m_abort_on_error(abort_on_error)
 {
     m_errhandler.reset(new SimpleRaytracer::ErrorHandler(*this));
 
@@ -931,6 +934,8 @@ SimpleRaytracer::prepare_render()
 void
 SimpleRaytracer::prepare_lights()
 {
+    m_mesh_surfacearea.clear();
+    m_lightprims.clear();
     m_mesh_surfacearea.reserve(scene.last_index.size());
 
     // measure the total surface area of each mesh
@@ -1197,10 +1202,64 @@ SimpleRaytracer::prepare_background()
 
 
 
+int
+SimpleRaytracer::add_shader_group(ShaderGroupRef group, bool is_light)
+{
+    m_shaders.emplace_back(Material { group, nullptr });
+    m_shader_is_light.emplace_back(is_light);
+    return int(m_shaders.size()) - 1;
+}
+
+
+
+void
+SimpleRaytracer::set_background_shader(int shader_id, int resolution)
+{
+    backgroundShaderID   = shader_id;
+    backgroundResolution = resolution;
+}
+
+
+
+void
+SimpleRaytracer::set_error(const std::string& message)
+{
+    std::lock_guard<std::mutex> lock(m_error_mutex);
+    m_last_error = message;
+}
+
+
+
+std::string
+SimpleRaytracer::last_error() const
+{
+    std::lock_guard<std::mutex> lock(m_error_mutex);
+    return m_last_error;
+}
+
+
+
+void
+SimpleRaytracer::clear_error()
+{
+    m_had_error = false;
+    std::lock_guard<std::mutex> lock(m_error_mutex);
+    m_last_error.clear();
+}
+
+
+
 void
 SimpleRaytracer::clear()
 {
     shaders().clear();
+    m_shader_is_light.clear();
+    m_lightprims.clear();
+    m_mesh_surfacearea.clear();
+    backgroundShaderID   = -1;
+    backgroundResolution = 1024;
+    scene.clear();
+    m_sample_counts.clear();
 }
 
 #endif  // #ifndef __CUDACC__

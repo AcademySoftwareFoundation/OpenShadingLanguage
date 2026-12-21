@@ -65,6 +65,8 @@ struct SimpleRaytracer {
                                         ShadingContext* ctx, int bounce = -1);
     OSL_HOSTDEVICE Color3 subpixel_radiance(float x, float y, Sampler& sampler,
                                             ShadingContext* ctx = nullptr);
+    OSL_HOSTDEVICE Color3 sample_pixel(int x, int y, int sample_index,
+                                       ShadingContext* ctx = nullptr);
     OSL_HOSTDEVICE Color3 antialias_pixel(int x, int y,
                                           ShadingContext* ctx = nullptr);
 };

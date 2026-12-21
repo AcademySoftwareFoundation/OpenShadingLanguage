@@ -9,6 +9,7 @@ set (testrender_srcs
      shading.cpp
      simpleraytracer.cpp
      scene.cpp
+     scene_xml.cpp
      bvh.cpp
      testrender.cpp)
 

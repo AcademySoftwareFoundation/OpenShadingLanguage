@@ -161,6 +161,28 @@ function (discover_nanobind_cmake_dir)
 endfunction ()
 
 
+# With relocatable install RPATHs, append an RPATH entry that leads from a
+# Python module's install directory back to the library directory. Modules are
+# installed several levels below it, so the RPATH shared by the other targets
+# doesn't reach it.
+function (osl_python_module_rpath target module_install_dir)
+    if (NOT OSL_RELOCATABLE_RPATH OR NOT UNIX)
+        return ()
+    endif ()
+    get_filename_component (_module_dir "${module_install_dir}" ABSOLUTE
+                            BASE_DIR "${CMAKE_INSTALL_PREFIX}")
+    file (RELATIVE_PATH _module_to_libdir
+          "${_module_dir}" "${CMAKE_INSTALL_FULL_LIBDIR}")
+    if (APPLE)
+        set (_module_origin "@loader_path")
+    else ()
+        set (_module_origin "$ORIGIN")
+    endif ()
+    set_property (TARGET ${target} APPEND PROPERTY
+                  INSTALL_RPATH "${_module_origin}/${_module_to_libdir}")
+endfunction ()
+
+
 ###########################################################################
 # pybind11
 
@@ -212,6 +234,8 @@ macro (setup_python_module)
             LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib/python/site-packages
             ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib/python/site-packages
             )
+
+    osl_python_module_rpath (${target_name} "${PYTHON_SITE_DIR}/${lib_MODULE}")
 
     install (TARGETS ${target_name}
              RUNTIME DESTINATION ${PYTHON_SITE_DIR}/${lib_MODULE} COMPONENT user
@@ -300,6 +324,8 @@ macro (setup_python_module_nanobind)
             LIBRARY_OUTPUT_DIRECTORY ${_nanobind_build_dir}
             ARCHIVE_OUTPUT_DIRECTORY ${_nanobind_build_dir}
             )
+
+    osl_python_module_rpath (${target_name} "${_nanobind_install_dir}")
 
     install (TARGETS ${target_name}
              RUNTIME DESTINATION ${_nanobind_install_dir} COMPONENT user

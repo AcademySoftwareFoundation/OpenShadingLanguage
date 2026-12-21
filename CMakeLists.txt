@@ -102,6 +102,16 @@ set (OSO_FILE_VERSION_MINOR 0)
 # This needs to be early, for CMAKE_INSTALL_FULL_DATADIR
 include (GNUInstallDirs)
 
+# Public include directories for the OSL libraries.  The build interface keeps
+# the in-tree headers usable when OSL is embedded with add_subdirectory(); the
+# install interface is relative so the installed CMake package stays
+# relocatable.
+set (OSL_BUILD_INCLUDE_DIRS
+     "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/include>"
+     "$<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/src/include>"
+     "$<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>")
+set (OSL_INSTALL_INCLUDE_DIR "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
+
 
 option (VERBOSE "Print lots of messages while compiling" OFF)
 if (VERBOSE)
@@ -130,6 +140,24 @@ set (OSL_SHADER_INSTALL_DIR "${CMAKE_INSTALL_FULL_DATADIR}/${PROJECT_NAME}/shade
      CACHE STRING "Directory where shaders will be installed")
 set (OSL_PTX_INSTALL_DIR "${CMAKE_INSTALL_FULL_DATADIR}/${PROJECT_NAME}/ptx"
      CACHE STRING "Directory where OptiX PTX files will be installed")
+
+# Install destinations are kept relative to the install prefix whenever the
+# configured directory is inside it.  This keeps `cmake --install --prefix ...`
+# self-consistent and lets the install tree be relocated.  A directory that was
+# explicitly configured outside the prefix is installed as an absolute path.
+function (_osl_install_destination out_var install_dir)
+    if (IS_ABSOLUTE "${install_dir}")
+        file (RELATIVE_PATH _rel "${CMAKE_INSTALL_PREFIX}" "${install_dir}")
+        if (_rel MATCHES "^\\.\\.")
+            set (${out_var} "${install_dir}" PARENT_SCOPE)
+        else ()
+            set (${out_var} "${_rel}" PARENT_SCOPE)
+        endif ()
+    else ()
+        set (${out_var} "${install_dir}" PARENT_SCOPE)
+    endif ()
+endfunction ()
+_osl_install_destination (OSL_SHADER_INSTALL_RELDIR "${OSL_SHADER_INSTALL_DIR}")
 set (CMAKE_DEBUG_POSTFIX "" CACHE STRING "Library naming postfix for Debug builds (e.g., '_debug')")
 option (OSL_USTRINGREP_IS_HASH "Always use ustringhash for strings" OFF)
 
@@ -283,6 +311,15 @@ endif ()
 
 # install pkgconfig files
 if ( NOT MSVC )
+   # Keep the pkgconfig files relocatable: express their prefix relative to
+   # the installed .pc location instead of baking in the configure-time prefix.
+   if (IS_ABSOLUTE "${CMAKE_INSTALL_FULL_LIBDIR}"
+       AND IS_ABSOLUTE "${CMAKE_INSTALL_PREFIX}")
+       file (RELATIVE_PATH OSL_PC_PREFIX_REL
+             "${CMAKE_INSTALL_FULL_LIBDIR}/pkgconfig" "${CMAKE_INSTALL_PREFIX}")
+   else ()
+       set (OSL_PC_PREFIX_REL ".")
+   endif ()
    configure_file(src/build-scripts/oslexec.pc.in "${PROJECT_BINARY_DIR}/oslexec.pc" @ONLY)
    configure_file(src/build-scripts/oslcomp.pc.in "${PROJECT_BINARY_DIR}/oslcomp.pc" @ONLY)
    configure_file(src/build-scripts/oslquery.pc.in "${PROJECT_BINARY_DIR}/oslquery.pc" @ONLY)

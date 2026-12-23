@@ -95,7 +95,7 @@ macro (find_python)
     # that follow (all of which key off OSL_BUILD_PYTHON_{PYBIND11,NANOBIND}).
     osl_resolve_python_bindings_backend ()
 
-    if (OSL_BUILD_PYTHON_NANOBIND)
+    if (USE_PYTHON AND OSL_BUILD_PYTHON_NANOBIND)
         # nanobind's CMake package expects the generic FindPython targets and
         # variables (Python::Module, Python_EXECUTABLE, etc.), not the
         # versioned Python3::* targets that the rest of OSL uses. Ask for the

@@ -4270,6 +4270,7 @@ static llvm::Value*
 llvm_batched_texture_options(BatchedBackendLLVM& rop, int opnum,
                              int first_optional_arg, bool tex3d, int nchans,
                              llvm::Value*& alpha, bool& alphaHasDerivs,
+                             OIIO::TextureOpt* tex_opt,
                              llvm::Value*& errormessage,
                              llvm::Value*& missingcolor_buffer)
 {
@@ -4373,6 +4374,8 @@ llvm_batched_texture_options(BatchedBackendLLVM& rop, int opnum,
                                                /*op_is_uniform=*/false); \
         if (valtype == TypeDesc::INT)                                    \
             val = rop.ll.op_int_to_float(val);                           \
+        if (Val.is_constant())                                           \
+            tex_opt->paramname = Val.coerce_float();                     \
         paramname = val;                                                 \
         continue;                                                        \
     }
@@ -4386,6 +4389,13 @@ llvm_batched_texture_options(BatchedBackendLLVM& rop, int opnum,
                                                /*op_is_uniform=*/false); \
         if (valtype == TypeDesc::INT) {                                  \
             val = rop.ll.op_int_to_float(val);                           \
+        }                                                                \
+        if (Val.is_constant()) {                                         \
+            float x               = Val.coerce_float();                  \
+            tex_opt->s##paramname = x;                                   \
+            tex_opt->t##paramname = x;                                   \
+            if (tex3d)                                                   \
+                tex_opt->r##paramname = x;                               \
         }                                                                \
         s##paramname = val;                                              \
         t##paramname = val;                                              \
@@ -4419,6 +4429,8 @@ llvm_batched_texture_options(BatchedBackendLLVM& rop, int opnum,
         llvm::Value* val = rop.llvm_load_value(Val);                   \
         if (valtype == TypeDesc::INT)                                  \
             val = rop.ll.op_int_to_float(val);                         \
+        if (Val.is_constant())                                         \
+            tex_opt->paramname = Val.coerce_float();                   \
         paramname = val;                                               \
         continue;                                                      \
     }
@@ -4430,29 +4442,33 @@ llvm_batched_texture_options(BatchedBackendLLVM& rop, int opnum,
             continue;                                               \
         }                                                           \
         llvm::Value* val = rop.llvm_load_value(Val);                \
-        paramname        = val;                                     \
+        if (Val.is_constant())                                      \
+            tex_opt->paramname = Val.get_int();                     \
+        paramname = val;                                            \
         continue;                                                   \
     }
 
-#define PARAM_UNIFORM_STRING_INT_CODE(paramname, decoder, llvm_decoder, \
-                                      fieldname)                        \
-    if (name == Strings::paramname && valtype == TypeDesc::STRING) {    \
-        if (valIsVarying) {                                             \
-            is_##fieldname##_uniform = false;                           \
-            continue;                                                   \
-        }                                                               \
-        llvm::Value* val = nullptr;                                     \
-        if (Val.is_constant()) {                                        \
-            int mode = int(decoder(Val.get_string()));                  \
-            val      = rop.ll.constant(mode);                           \
-        } else {                                                        \
-            val = rop.llvm_load_value(Val);                             \
-            llvm::Value* scalar_value_uh                                \
-                = rop.ll.call_function("osl_gen_ustringhash_pod", val); \
-            val = rop.ll.call_function(#llvm_decoder, scalar_value_uh); \
-        }                                                               \
-        fieldname = val;                                                \
-        continue;                                                       \
+#define PARAM_UNIFORM_STRING_INT_CODE(paramname, decoder, llvm_decoder,  \
+                                      fieldname)                         \
+    if (name == Strings::paramname && valtype == TypeDesc::STRING) {     \
+        if (valIsVarying) {                                              \
+            is_##fieldname##_uniform = false;                            \
+            continue;                                                    \
+        }                                                                \
+        llvm::Value* val = nullptr;                                      \
+        if (Val.is_constant()) {                                         \
+            int mode = int(decoder(Val.get_string()));                   \
+            val      = rop.ll.constant(mode);                            \
+            if (mode >= 0)                                               \
+                tex_opt->fieldname = decltype(tex_opt->fieldname)(mode); \
+        } else {                                                         \
+            val = rop.llvm_load_value(Val);                              \
+            llvm::Value* scalar_value_uh                                 \
+                = rop.ll.call_function("osl_gen_ustringhash_pod", val);  \
+            val = rop.ll.call_function(#llvm_decoder, scalar_value_uh);  \
+        }                                                                \
+        fieldname = val;                                                 \
+        continue;                                                        \
     }
 
 #define PARAM_UNIFORM_STRING_UINT8_CODE(paramname, decoder, llvm_decoder, \
@@ -4466,6 +4482,8 @@ llvm_batched_texture_options(BatchedBackendLLVM& rop, int opnum,
         if (Val.is_constant()) {                                          \
             int mode = int(decoder(Val.get_string()));                    \
             val      = rop.ll.constant8(uint8_t(mode));                   \
+            if (mode >= 0)                                                \
+                tex_opt->fieldname = decltype(tex_opt->fieldname)(mode);  \
         } else {                                                          \
             val = rop.llvm_load_value(Val);                               \
             llvm::Value* scalar_value_uh                                  \
@@ -4489,6 +4507,10 @@ llvm_batched_texture_options(BatchedBackendLLVM& rop, int opnum,
             if (Val.is_constant()) {
                 int mode = int(TextureOpt::decode_wrapmode(Val.get_string()));
                 val      = rop.ll.constant(mode);
+                tex_opt->swrap = decltype(tex_opt->swrap)(mode);
+                tex_opt->twrap = decltype(tex_opt->twrap)(mode);
+                if (tex3d)
+                    tex_opt->rwrap = decltype(tex_opt->rwrap)(mode);
             } else {
                 val = rop.llvm_load_value(Val);
                 llvm::Value* scalar_value_uh
@@ -4545,6 +4567,7 @@ llvm_batched_texture_options(BatchedBackendLLVM& rop, int opnum,
                 if (v.empty() && (subimage == const_zero_value)) {
                     continue;  // Ignore nulls unless they are overrides
                 }
+                tex_opt->subimagename = v;
             }
             llvm::Value* val = rop.llvm_load_value(Val);
             subimagename     = val;
@@ -4623,8 +4646,18 @@ llvm_batched_texture_options(BatchedBackendLLVM& rop, int opnum,
 
         if (name == Strings::colorspace && valtype == TypeDesc::STRING) {
             if (Val.is_constant()) {
-                // Just ignore this option for now.
-                // FIXME: need full implementation
+                ustring from = Val.get_string();
+                // Goes from the named color space to the working space of the texture system
+                int id = rop.shadingsys().texturesys()->get_colortransform_id(
+                    from, ustring());
+                if (id < 0) {
+                    rop.shadingcontext()->errorfmt(
+                        "Unknown texture color space \"{}\" ({}:{})", from,
+                        op.sourcefile(), op.sourceline());
+                    continue;
+                }
+                tex_opt->colortransformid = id;
+                colortransformid          = rop.ll.constant(id);
                 continue;
             } else {
                 rop.shadingcontext()->errorfmt(
@@ -4721,7 +4754,6 @@ llvm_batched_texture_options(BatchedBackendLLVM& rop, int opnum,
                                             LLVMMemberIndex::missingcolor)));
 
 #ifdef OIIO_TEXTURESYSTEM_SUPPORTS_COLORSPACE
-    // FIXME: We currently ignore the color space, so just make it 0
     rop.ll.op_unmasked_store(
         colortransformid,
         rop.ll.GEP(bto_type, bto, 0,
@@ -5021,14 +5053,15 @@ LLVMGEN(llvm_gen_texture)
     BatchedBackendLLVM::TempScope temp_scope(rop);
 
     llvm::Value* opt;  // TextureOpt
-    llvm::Value* alpha        = NULL;
-    bool alphaHasDerivs       = false;
+    llvm::Value* alpha  = NULL;
+    bool alphaHasDerivs = false;
+    OIIO::TextureOpt tex_opt;
     llvm::Value* errormessage = NULL;
 
     llvm::Value* missingcolor_buffer = nullptr;
     opt = llvm_batched_texture_options(rop, opnum, first_optional_arg,
                                        false /*3d*/, nchans, alpha,
-                                       alphaHasDerivs, errormessage,
+                                       alphaHasDerivs, &tex_opt, errormessage,
                                        missingcolor_buffer);
 
     // Now call the osl_texture function, passing the options and all the
@@ -5040,9 +5073,8 @@ LLVMGEN(llvm_gen_texture)
     RendererServices::TextureHandle* texture_handle = NULL;
     if (Filename.is_constant() && rop.shadingsys().opt_texture_handle()) {
         OSL_ASSERT(Filename.is_uniform());
-        texture_handle
-            = rop.renderer()->get_texture_handle(Filename.get_string(),
-                                                 rop.shadingcontext());
+        texture_handle = rop.renderer()->get_texture_handle(
+            Filename.get_string(), rop.shadingcontext(), &tex_opt);
     }
 
     // We will just load the filename here if we are uniform, otherwise just remember where the filename
@@ -5238,14 +5270,15 @@ LLVMGEN(llvm_gen_texture3d)
     BatchedBackendLLVM::TempScope temp_scope(rop);
 
     llvm::Value* opt;  // TextureOpt
-    llvm::Value* alpha        = NULL;
-    bool alphaHasDerivs       = false;
+    llvm::Value* alpha  = NULL;
+    bool alphaHasDerivs = false;
+    OIIO::TextureOpt tex_opt;
     llvm::Value* errormessage = NULL;
 
     llvm::Value* missingcolor_buffer = nullptr;
     opt = llvm_batched_texture_options(rop, opnum, first_optional_arg,
                                        true /*enable 3d*/, nchans, alpha,
-                                       alphaHasDerivs, errormessage,
+                                       alphaHasDerivs, &tex_opt, errormessage,
                                        missingcolor_buffer);
 
     // Now call the osl_texture function, passing the options and all the
@@ -5259,9 +5292,8 @@ LLVMGEN(llvm_gen_texture3d)
     RendererServices::TextureHandle* texture_handle = NULL;
     if (Filename.is_constant() && rop.shadingsys().opt_texture_handle()) {
         OSL_ASSERT(fileNameIsUniform);
-        texture_handle
-            = rop.renderer()->get_texture_handle(Filename.get_string(),
-                                                 rop.shadingcontext());
+        texture_handle = rop.renderer()->get_texture_handle(
+            Filename.get_string(), rop.shadingcontext(), &tex_opt);
     }
 
     // We will just load the filename here if we are uniform, otherwise just remember where the filename
@@ -5436,14 +5468,15 @@ LLVMGEN(llvm_gen_environment)
     BatchedBackendLLVM::TempScope temp_scope(rop);
 
     llvm::Value* opt;  // TextureOpt
-    llvm::Value* alpha        = NULL;
-    bool alphaHasDerivs       = false;
+    llvm::Value* alpha  = NULL;
+    bool alphaHasDerivs = false;
+    OIIO::TextureOpt tex_opt;
     llvm::Value* errormessage = NULL;
 
     llvm::Value* missingcolor_buffer = nullptr;
     opt = llvm_batched_texture_options(rop, opnum, first_optional_arg,
                                        false /*enable 3d*/, nchans, alpha,
-                                       alphaHasDerivs, errormessage,
+                                       alphaHasDerivs, &tex_opt, errormessage,
                                        missingcolor_buffer);
 
     // Now call the osl_texture function, passing the options and all the
@@ -5457,9 +5490,8 @@ LLVMGEN(llvm_gen_environment)
     RendererServices::TextureHandle* texture_handle = NULL;
     if (Filename.is_constant() && rop.shadingsys().opt_texture_handle()) {
         OSL_ASSERT(fileNameIsUniform);
-        texture_handle
-            = rop.renderer()->get_texture_handle(Filename.get_string(),
-                                                 rop.shadingcontext());
+        texture_handle = rop.renderer()->get_texture_handle(
+            Filename.get_string(), rop.shadingcontext(), &tex_opt);
     }
 
     // We will just load the filename here if we are uniform, otherwise just remember where the filename

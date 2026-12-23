@@ -590,6 +590,7 @@ void osl_texture_set_swrap_code(void* opt, int mode);
 void osl_texture_set_twrap_code(void* opt, int mode);
 void osl_texture_set_rwrap_code(void* opt, int mode);
 void osl_texture_set_stwrap_code(void* opt, int mode);
+void osl_texture_set_colorspace(void* opt, int id);
 void osl_texture_set_sblur(void* opt, float x);
 void osl_texture_set_tblur(void* opt, float x);
 void osl_texture_set_rblur(void* opt, float x);

@@ -73,6 +73,43 @@ static ustring u_index("index");
 // Forward decl
 LLVMGEN(llvm_gen_generic);
 
+// These are called at JIT time and while populating texture options
+OSL_SHADEOP void
+osl_texture_set_firstchannel(void* opt, int x);
+OSL_SHADEOP void
+osl_texture_set_subimage(void* opt, int subimage);
+OSL_SHADEOP void
+osl_texture_set_subimagename(void* opt, ustringhash_pod name);
+OSL_SHADEOP void
+osl_texture_set_swrap_code(void* opt, int mode);
+OSL_SHADEOP void
+osl_texture_set_twrap_code(void* opt, int mode);
+OSL_SHADEOP void
+osl_texture_set_rwrap_code(void* opt, int mode);
+OSL_SHADEOP void
+osl_texture_set_stwrap_code(void* opt, int mode);
+OSL_SHADEOP void
+osl_texture_set_interp_code(void* opt, int mode);
+OSL_SHADEOP void
+osl_texture_set_colorspace(void* opt, int id);
+OSL_SHADEOP void
+osl_texture_set_sblur(void* opt, float x);
+OSL_SHADEOP void
+osl_texture_set_tblur(void* opt, float x);
+OSL_SHADEOP void
+osl_texture_set_rblur(void* opt, float x);
+OSL_SHADEOP void
+osl_texture_set_stblur(void* opt, float x);
+OSL_SHADEOP void
+osl_texture_set_swidth(void* opt, float x);
+OSL_SHADEOP void
+osl_texture_set_twidth(void* opt, float x);
+OSL_SHADEOP void
+osl_texture_set_rwidth(void* opt, float x);
+OSL_SHADEOP void
+osl_texture_set_stwidth(void* opt, float x);
+OSL_SHADEOP void
+osl_texture_set_fill(void* opt, float x);
 
 
 void
@@ -2584,7 +2621,7 @@ static llvm::Value*
 llvm_gen_texture_options(BackendLLVM& rop, int opnum, int first_optional_arg,
                          bool tex3d, int nchans, llvm::Value*& alpha,
                          llvm::Value*& dalphadx, llvm::Value*& dalphady,
-                         llvm::Value*& errormessage)
+                         OIIO::TextureOpt* tex_opt, llvm::Value*& errormessage)
 {
     llvm::Value* opt = rop.temp_texture_options_void_ptr();
     rop.ll.call_function("osl_init_texture_options", rop.sg_void_ptr(), opt);
@@ -2623,25 +2660,29 @@ llvm_gen_texture_options(BackendLLVM& rop, int opnum, int first_optional_arg,
     if (name == Strings::paramname && valtype == TypeDesc::INT) {       \
         if (!paramname##_set && ival && *ival == optdefaults.paramname) \
             continue; /* default constant */                            \
+        if (ival)                                                       \
+            osl_texture_set_##paramname(tex_opt, *ival);                \
         llvm::Value* val = rop.llvm_load_value(Val);                    \
         rop.ll.call_function("osl_texture_set_" #paramname, opt, val);  \
         paramname##_set = true;                                         \
         continue;                                                       \
     }
 
-#define PARAM_FLOAT(paramname)                                         \
-    if (name == Strings::paramname                                     \
-        && (valtype == TypeDesc::FLOAT || valtype == TypeDesc::INT)) { \
-        if (!paramname##_set                                           \
-            && ((ival && *ival == optdefaults.paramname)               \
-                || (fval && *fval == optdefaults.paramname)))          \
-            continue; /* default constant */                           \
-        llvm::Value* val = rop.llvm_load_value(Val);                   \
-        if (valtype == TypeDesc::INT)                                  \
-            val = rop.ll.op_int_to_float(val);                         \
-        rop.ll.call_function("osl_texture_set_" #paramname, opt, val); \
-        paramname##_set = true;                                        \
-        continue;                                                      \
+#define PARAM_FLOAT(paramname)                                                 \
+    if (name == Strings::paramname                                             \
+        && (valtype == TypeDesc::FLOAT || valtype == TypeDesc::INT)) {         \
+        if (!paramname##_set                                                   \
+            && ((ival && *ival == optdefaults.paramname)                       \
+                || (fval && *fval == optdefaults.paramname)))                  \
+            continue; /* default constant */                                   \
+        if (fval || ival)                                                      \
+            osl_texture_set_##paramname(tex_opt, fval ? *fval : float(*ival)); \
+        llvm::Value* val = rop.llvm_load_value(Val);                           \
+        if (valtype == TypeDesc::INT)                                          \
+            val = rop.ll.op_int_to_float(val);                                 \
+        rop.ll.call_function("osl_texture_set_" #paramname, opt, val);         \
+        paramname##_set = true;                                                \
+        continue;                                                              \
     }
 
 #define PARAM_FLOAT_STR(paramname)                                            \
@@ -2651,6 +2692,12 @@ llvm_gen_texture_options(BackendLLVM& rop, int opnum, int first_optional_arg,
             && ((ival && *ival == optdefaults.s##paramname)                   \
                 || (fval && *fval == optdefaults.s##paramname)))              \
             continue; /* default constant */                                  \
+        if (fval || ival) {                                                   \
+            float x = fval ? *fval : float(*ival);                            \
+            osl_texture_set_st##paramname(tex_opt, x);                        \
+            if (tex3d)                                                        \
+                osl_texture_set_r##paramname(tex_opt, x);                     \
+        }                                                                     \
         llvm::Value* val = rop.llvm_load_value(Val);                          \
         if (valtype == TypeDesc::INT)                                         \
             val = rop.ll.op_int_to_float(val);                                \
@@ -2670,6 +2717,7 @@ llvm_gen_texture_options(BackendLLVM& rop, int opnum, int first_optional_arg,
             if (!paramname##_set && code == (int)optdefaults.fieldname)     \
                 continue;                                                   \
             if (code >= 0) {                                                \
+                osl_texture_set_##paramname##_code(tex_opt, code);          \
                 llvm::Value* val = rop.ll.constant(code);                   \
                 rop.ll.call_function("osl_texture_set_" #paramname "_code", \
                                      opt, val);                             \
@@ -2694,11 +2742,14 @@ llvm_gen_texture_options(BackendLLVM& rop, int opnum, int first_optional_arg,
         if (name == Strings::wrap && valtype == TypeDesc::STRING) {
             if (Val.is_constant()) {
                 int mode = (int)TextureOpt::decode_wrapmode(Val.get_string());
+                osl_texture_set_stwrap_code(tex_opt, mode);
                 llvm::Value* val = rop.ll.constant(mode);
                 rop.ll.call_function("osl_texture_set_stwrap_code", opt, val);
-                if (tex3d)
+                if (tex3d) {
+                    osl_texture_set_rwrap_code(tex_opt, mode);
                     rop.ll.call_function("osl_texture_set_rwrap_code", opt,
                                          val);
+                }
             } else {
                 llvm::Value* val = rop.llvm_load_value(Val);
                 rop.ll.call_function("osl_texture_set_stwrap", opt, val);
@@ -2722,6 +2773,7 @@ llvm_gen_texture_options(BackendLLVM& rop, int opnum, int first_optional_arg,
                 if (v.empty() && !subimage_set) {
                     continue;  // Ignore nulls unless they are overrides
                 }
+                osl_texture_set_subimagename(tex_opt, v.hash());
             }
             llvm::Value* val = rop.llvm_load_value(Val);
             rop.ll.call_function("osl_texture_set_subimagename", opt, val);
@@ -2773,8 +2825,20 @@ llvm_gen_texture_options(BackendLLVM& rop, int opnum, int first_optional_arg,
         }
         if (name == Strings::colorspace && valtype == TypeDesc::STRING) {
             if (Val.is_constant()) {
-                // Just ignore this option for now.
-                // FIXME: need full implementation
+                ustring from = Val.get_string();
+                // Goes from the named color space to the working space of the texture system
+                int id = rop.shadingsys().texturesys()->get_colortransform_id(
+                    from, ustring());
+                if (id < 0) {
+                    rop.shadingcontext()->errorfmt(
+                        "Unknown texture color space \"{}\" ({}:{})", from,
+                        op.sourcefile(), op.sourceline());
+                    continue;
+                }
+                osl_texture_set_colorspace(tex_opt, id);
+
+                llvm::Value* val = rop.ll.constant(id);
+                rop.ll.call_function("osl_texture_set_colorspace", opt, val);
                 continue;
             } else {
                 rop.shadingcontext()->errorfmt(
@@ -2840,17 +2904,15 @@ LLVMGEN(llvm_gen_texture)
     llvm::Value* opt;  // TextureOpt
     llvm::Value *alpha = NULL, *dalphadx = NULL, *dalphady = NULL;
     llvm::Value* errormessage = NULL;
+    OIIO::TextureOpt tex_opt;
     opt = llvm_gen_texture_options(rop, opnum, first_optional_arg, false /*3d*/,
-                                   nchans, alpha, dalphadx, dalphady,
+                                   nchans, alpha, dalphadx, dalphady, &tex_opt,
                                    errormessage);
 
     RendererServices::TextureHandle* texture_handle = NULL;
     if (Filename.is_constant() && rop.shadingsys().opt_texture_handle()) {
-        texture_handle
-            = rop.renderer()->get_texture_handle(Filename.get_string(),
-                                                 rop.shadingcontext(), nullptr);
-        // FIXME(colorspace): that nullptr should be replaced by a TextureOpt*
-        // that has the colorspace set.
+        texture_handle = rop.renderer()->get_texture_handle(
+            Filename.get_string(), rop.shadingcontext(), &tex_opt);
     }
 
     // Now call the osl_texture function, passing the options and all the
@@ -2907,17 +2969,15 @@ LLVMGEN(llvm_gen_texture3d)
     llvm::Value* opt;  // TextureOpt
     llvm::Value *alpha = NULL, *dalphadx = NULL, *dalphady = NULL;
     llvm::Value* errormessage = NULL;
+    OIIO::TextureOpt tex_opt;
     opt = llvm_gen_texture_options(rop, opnum, first_optional_arg, true /*3d*/,
-                                   nchans, alpha, dalphadx, dalphady,
+                                   nchans, alpha, dalphadx, dalphady, &tex_opt,
                                    errormessage);
 
     RendererServices::TextureHandle* texture_handle = NULL;
     if (Filename.is_constant() && rop.shadingsys().opt_texture_handle()) {
-        texture_handle
-            = rop.renderer()->get_texture_handle(Filename.get_string(),
-                                                 rop.shadingcontext(), nullptr);
-        // FIXME(colorspace): that nullptr should be replaced by a TextureOpt*
-        // that has the colorspace set.
+        texture_handle = rop.renderer()->get_texture_handle(
+            Filename.get_string(), rop.shadingcontext(), &tex_opt);
     }
 
     // Now call the osl_texture3d function, passing the options and all the
@@ -2972,17 +3032,15 @@ LLVMGEN(llvm_gen_environment)
     llvm::Value* opt;  // TextureOpt
     llvm::Value *alpha = NULL, *dalphadx = NULL, *dalphady = NULL;
     llvm::Value* errormessage = NULL;
+    OIIO::TextureOpt tex_opt;
     opt = llvm_gen_texture_options(rop, opnum, first_optional_arg, false /*3d*/,
-                                   nchans, alpha, dalphadx, dalphady,
+                                   nchans, alpha, dalphadx, dalphady, &tex_opt,
                                    errormessage);
 
     RendererServices::TextureHandle* texture_handle = NULL;
     if (Filename.is_constant() && rop.shadingsys().opt_texture_handle()) {
-        texture_handle
-            = rop.renderer()->get_texture_handle(Filename.get_string(),
-                                                 rop.shadingcontext(), nullptr);
-        // FIXME(colorspace): that nullptr should be replaced by a TextureOpt*
-        // that has the colorspace set.
+        texture_handle = rop.renderer()->get_texture_handle(
+            Filename.get_string(), rop.shadingcontext(), &tex_opt);
     }
 
     // Now call the osl_environment function, passing the options and all the

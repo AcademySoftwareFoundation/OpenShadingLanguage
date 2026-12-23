@@ -796,20 +796,62 @@ OptixGridRenderer::good(TextureHandle* handle OSL_MAYBE_UNUSED)
     return handle != nullptr;
 }
 
+static cudaTextureFilterMode
+oiio_interp_to_cuda_filter_mode(TextureOpt::InterpMode interp)
+{
+    switch (interp) {
+    case TextureOpt::InterpMode::Closest: return cudaFilterModePoint;
+    case TextureOpt::InterpMode::Bilinear: return cudaFilterModeLinear;
+    default: return cudaFilterModeLinear;
+    }
+}
 
+static cudaTextureAddressMode
+oiio_wrap_to_cuda_address_mode(TextureOpt::Wrap wrap)
+{
+    switch (wrap) {
+    case TextureOpt::Wrap::Clamp: return cudaAddressModeClamp;
+    case TextureOpt::Wrap::Mirror: return cudaAddressModeMirror;
+    case TextureOpt::Wrap::Periodic:
+    case TextureOpt::Wrap::PeriodicPow2:
+    case TextureOpt::Wrap::PeriodicSharedBorder: return cudaAddressModeWrap;
+    case TextureOpt::Wrap::Default:
+    case TextureOpt::Wrap::Black:
+    default: return cudaAddressModeBorder;
+    }
+}
 
 /// Given the name of a texture, return an opaque handle that can be
 /// used with texture calls to avoid the name lookups.
 RendererServices::TextureHandle*
 OptixGridRenderer::get_texture_handle(ustring filename,
                                       ShadingContext* /*shading_context*/,
-                                      const TextureOpt* /*options*/)
+                                      const TextureOpt* options)
 {
-    auto itr = m_samplers.find(filename);
+    int cs_id                     = options ? options->colortransformid : 0;
+    int subimage                  = options ? options->subimage : 0;
+    int firstchannel              = options ? options->firstchannel : 0;
+    float fill                    = options ? options->fill : 0.0f;
+    TextureOpt::Wrap swrap        = options ? options->swrap
+                                            : TextureOpt::Wrap::Default;
+    TextureOpt::Wrap twrap        = options ? options->twrap
+                                            : TextureOpt::Wrap::Default;
+    TextureOpt::InterpMode interp = options ? options->interpmode
+                                            : TextureOpt::InterpMode::Bilinear;
+    TextureKey key { ustringhash(filename),
+                     cs_id,
+                     subimage,
+                     firstchannel,
+                     fill,
+                     swrap,
+                     twrap,
+                     interp };
+    auto itr = m_samplers.find(key);
+
     if (itr == m_samplers.end()) {
         // Open image to check the number of mip levels
         OIIO::ImageBuf image;
-        if (!image.init_spec(filename, 0, 0)) {
+        if (!image.init_spec(filename, subimage, 0)) {
             errhandler().errorfmt("Could not load: {} (hash {})", filename,
                                   filename);
             return (TextureHandle*)nullptr;
@@ -830,7 +872,7 @@ OptixGridRenderer::get_texture_handle(ustring filename,
         // Copy the pixel data for each mip level
         std::vector<std::vector<float>> level_pixels(nmiplevels);
         for (int32_t level = 0; level < nmiplevels; ++level) {
-            image.reset(filename, 0, level);
+            image.reset(filename, subimage, level);
             OIIO::ROI roi = OIIO::get_roi_full(image.spec());
             if (!roi.defined()) {
                 errhandler().errorfmt(
@@ -841,11 +883,16 @@ OptixGridRenderer::get_texture_handle(ustring filename,
 
             int32_t width = roi.width(), height = roi.height();
             level_pixels[level].resize(width * height * 4);
-            for (int j = 0; j < height; j++) {
-                for (int i = 0; i < width; i++) {
-                    image.getpixel(i, j, 0,
-                                   &level_pixels[level][((j * width) + i) * 4]);
-                }
+
+            TextureOpt opt = options ? *options : TextureOpt {};
+            if (!texturesys()->get_texels(filename, opt, level, 0, width, 0,
+                                          height, 0, 1, firstchannel,
+                                          firstchannel + 4, OIIO::TypeFloat,
+                                          level_pixels[level].data())) {
+                errhandler().errorfmt("Could not read mip level {}: {} ({})",
+                                      level, filename,
+                                      texturesys()->geterror());
+                return (TextureHandle*)nullptr;
             }
 
             cudaArray_t miplevelArray;
@@ -874,25 +921,23 @@ OptixGridRenderer::get_texture_handle(ustring filename,
         res_desc.res.mipmap.mipmap = mipmapArray;
 
         cudaTextureDesc tex_desc     = {};
-        tex_desc.addressMode[0]      = cudaAddressModeWrap;
-        tex_desc.addressMode[1]      = cudaAddressModeWrap;
-        tex_desc.filterMode          = cudaFilterModeLinear;
+        tex_desc.addressMode[0]      = oiio_wrap_to_cuda_address_mode(swrap);
+        tex_desc.addressMode[1]      = oiio_wrap_to_cuda_address_mode(twrap);
+        tex_desc.filterMode          = oiio_interp_to_cuda_filter_mode(interp);
         tex_desc.readMode            = cudaReadModeElementType;
         tex_desc.normalizedCoords    = 1;
         tex_desc.maxAnisotropy       = 1;
         tex_desc.maxMipmapLevelClamp = float(nmiplevels - 1);
         tex_desc.minMipmapLevelClamp = 0;
         tex_desc.mipmapFilterMode    = cudaFilterModeLinear;
-        tex_desc.borderColor[0]      = 1.0f;
+        tex_desc.borderColor[0]      = 0.0f;
         tex_desc.sRGB                = 0;
 
         // Create texture object
         cudaTextureObject_t cuda_tex = 0;
         CUDA_CHECK(
             cudaCreateTextureObject(&cuda_tex, &res_desc, &tex_desc, nullptr));
-        itr = m_samplers
-                  .emplace(std::move(filename.hash()), std::move(cuda_tex))
-                  .first;
+        itr = m_samplers.emplace(key, cuda_tex).first;
     }
     return reinterpret_cast<RendererServices::TextureHandle*>(itr->second);
 }

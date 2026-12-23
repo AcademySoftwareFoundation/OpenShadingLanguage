@@ -1,5 +1,25 @@
 Compiled test.osl -> test.oso
 
 Output Cout to out.exr
+ERROR: Unknown texture color space "NONEXISTENT" (test.osl:36)
+working space: Rec709
 color space - none specified: 0.5 0.5 0.5
-color space - sRGB: 0.5 0.5 0.5
+color space - sRGB: 0.213989 0.213989 0.213989
+color space - ACEScct: 0.51416 0.51416 0.51416
+red, color space - none specified: 1.000 0.000 0.000
+red, color space - lin_rec709: 1.000 0.000 0.000
+red, color space - ACES2065-1: 2.521 -0.276 -0.015
+red, color space - ACEScg: 1.705 -0.130 -0.024
+color space - NONEXISTENT: 0.5 0.5 0.5
+
+Output Cout to out.exr
+ERROR: Unknown texture color space "NONEXISTENT" (test.osl:36)
+working space: ACEScg
+color space - none specified: 0.5 0.5 0.5
+color space - sRGB: 0.213989 0.213989 0.213989
+color space - ACEScct: 0.51416 0.51416 0.51416
+red, color space - none specified: 1.000 0.000 0.000
+red, color space - lin_rec709: 0.613 0.070 0.021
+red, color space - ACES2065-1: 1.451 -0.077 0.008
+red, color space - ACEScg: 1.000 0.000 0.000
+color space - NONEXISTENT: 0.5 0.5 0.5

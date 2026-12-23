@@ -388,18 +388,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - desc: MacOS-15-Intel aclang17/C++17/py3.13 llvm18 oiio-3.0
-            runner: macos-15-intel
-            nametag: macos15
-            cc_compiler: /usr/bin/clang
-            cxx_compiler: /usr/bin/clang++
-            cxx_std: 17
-            openimageio_ver: dev-3.0
-            python_ver: "3.13"
-            ctest_test_timeout: 120
-            setenvs: export HOMEBREW_PREFIX=/usr/local
-                            LLVMBREWVER="@18"
-                            INSTALL_OPENVDB=0 INSTALL_QT=0
+          # - desc: MacOS-15-Intel aclang17/C++17/py3.13 llvm18 oiio-3.0
+          #   runner: macos-15-intel
+          #   nametag: macos15-intel
+          #   cc_compiler: /usr/bin/clang
+          #   cxx_compiler: /usr/bin/clang++
+          #   cxx_std: 17
+          #   openimageio_ver: dev-3.0
+          #   python_ver: "3.13"
+          #   ctest_test_timeout: 120
+          #   setenvs: export HOMEBREW_PREFIX=/usr/local
+          #                   LLVMBREWVER="@18"
+          #                   INSTALL_OPENVDB=0 INSTALL_QT=0
           - desc: MacOS-15-ARM aclang17/C++17/py3.13 llvm23 oiio-main
             runner: macos-15
             nametag: macos15-arm

@@ -10,6 +10,8 @@
 
 #include <OpenImageIO/fmath.h>
 
+#define BSDL_CONFIG
+
 struct BSDLConfig : public bsdl::BSDLDefaultConfig {
     // testrender won't do spectral render, just 3 channels covers RGB
     static constexpr int HERO_WAVELENGTH_CHANNELS = 3;

@@ -50,7 +50,8 @@ if (OSL_USE_OPTIX)
 
     # Generate PTX for all of the CUDA files
     foreach (cudasrc ${testrender_cuda_srcs})
-        NVCC_COMPILE ( ${cudasrc} "${testrender_cuda_headers}" ptx_generated "" BSDL)
+        NVCC_COMPILE ( ${cudasrc} "${testrender_cuda_headers}" ptx_generated
+                       "" BSDL::BSDL)
         list (APPEND ptx_list ${ptx_generated})
     endforeach ()
 
@@ -93,7 +94,7 @@ target_include_directories (testrender BEFORE PRIVATE
 
 target_link_libraries (testrender
     PRIVATE
-        oslexec oslquery oslcomp BSDL
+        oslexec oslquery oslcomp BSDL::BSDL
         pugixml::pugixml
         Threads::Threads)
 

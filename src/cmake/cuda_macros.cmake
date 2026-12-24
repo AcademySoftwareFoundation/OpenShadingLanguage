@@ -47,12 +47,28 @@ function ( NVCC_COMPILE cuda_src extra_headers ptx_generated extra_nvcc_args ext
 
     set (EXTRA_INCLUDES "")
     foreach (LIB ${extra_libs})
-        get_target_property(INCLUDES ${LIB} INTERFACE_INCLUDE_DIRECTORIES)
-        foreach (INCLUDE_DIR ${INCLUDES})
-            list (APPEND EXTRA_INCLUDES "-I${INCLUDE_DIR}")
-        endforeach()
-    endforeach()
-    
+        if (TARGET ${LIB})
+            get_target_property(INCLUDES ${LIB} INTERFACE_INCLUDE_DIRECTORIES)
+            foreach (INCLUDE_DIR ${INCLUDES})
+                # Custom commands cannot evaluate generator expressions.
+                # Select the build interface explicitly for targets that use
+                # the usual BUILD_INTERFACE/INSTALL_INTERFACE include paths.
+                if (INCLUDE_DIR MATCHES "^\\$<BUILD_INTERFACE:(.*)>$")
+                    list (APPEND EXTRA_INCLUDES "-I${CMAKE_MATCH_1}")
+                elseif (INCLUDE_DIR MATCHES "^\\$<INSTALL_INTERFACE:")
+                    # The install interface is not used for this build-tree
+                    # custom command.
+                elseif (INCLUDE_DIR MATCHES "\\$<")
+                    message (FATAL_ERROR
+                        "Unsupported include directory generator expression "
+                        "for CUDA target ${LIB}: ${INCLUDE_DIR}")
+                else ()
+                    list (APPEND EXTRA_INCLUDES "-I${INCLUDE_DIR}")
+                endif ()
+            endforeach ()
+        endif ()
+    endforeach ()
+
     add_custom_command ( OUTPUT ${cuda_ptx}
         COMMAND ${CUDAToolkit_NVCC_EXECUTABLE}
             "-I${OPTIX_INCLUDES}"

@@ -23,7 +23,9 @@ render time. C++17 codebase.
   subdirectory for SIMD batched execution (SSE2/AVX/AVX2/AVX-512)
 - `src/liboslquery/` — Query compiled shader metadata and parameters
 - `src/liboslnoise/` — Noise function implementations
-- `src/libbsdl/` — BSDF/closure library
+
+BSDL is an external dependency used by `testrender`; see
+`src/cmake/build_BSDL.cmake` for the pinned version and local-build recipe.
 
 **Command line tools**
 

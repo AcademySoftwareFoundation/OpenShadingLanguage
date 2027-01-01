@@ -3567,8 +3567,30 @@ cpp_gen_texture_options(BackendCpp& rop, int opnum, int first_optional_arg,
                 optvar, nchans, val_f());
             continue;
         }
-        // colorspace and time: accept and ignore (like JIT)
-        if (name == Strings::colorspace || name == Strings::time)
+        if (name == Strings::colorspace && valtype == TypeDesc::STRING) {
+            if (Val.is_constant()) {
+                ustring from = Val.get_string();
+                // Goes from OSL's working space to the texture system's which may be different
+                int id = rop.shadingsys().texturesys()->get_colortransform_id(
+                    from, ustring());
+                if (id < 0) {
+                    rop.shadingcontext()->errorfmt(
+                        "Unknown texture color space \"{}\" ({}:{})", from,
+                        op.sourcefile(), op.sourceline());
+                    continue;
+                }
+                rop.outputfmtln("osl_texture_set_colorspace((void*)&{}, {});",
+                                optvar, id);
+                continue;
+            } else {
+                rop.shadingcontext()->errorfmt(
+                    "texture{} optional argument \"{}\" must be constant after optimization ({}:{})",
+                    tex3d ? "3d" : "", name, op.sourcefile(), op.sourceline());
+                continue;
+            }
+        }
+        // time: accept and ignore (like JIT)
+        if (name == Strings::time)
             continue;
         // Unknown option — emit a comment and skip
         rop.outputfmtln("// UNIMPLEMENTED texture option: {}", name);

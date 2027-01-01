@@ -47,10 +47,6 @@ default_texture(BatchedRendererServices* bsr, ustring filename,
     ShadingContext* context = bsg->uniform.context;
     if (!texture_thread_info)
         texture_thread_info = context->texture_thread_info();
-    if (!texture_handle)
-        texture_handle
-            = bsr->texturesys()->get_texture_handle(filename,
-                                                    texture_thread_info);
 
     Mask mask = outputs.mask();
 
@@ -82,7 +78,13 @@ default_texture(BatchedRendererServices* bsr, ustring filename,
     opt.conservative_filter = uniform_opt.conservative_filter;
     opt.fill                = uniform_opt.fill;
     opt.missingcolor        = uniform_opt.missingcolor;
-
+#ifdef OIIO_TEXTURESYSTEM_SUPPORTS_COLORSPACE
+    opt.colortransformid = uniform_opt.colortransformid;
+#endif
+    if (!texture_handle)
+        texture_handle
+            = bsr->texturesys()->get_texture_handle(filename,
+                                                    texture_thread_info, &opt);
     const auto& vary_opt = options.varying;
 
     mask.foreach ([=, &opt, &vary_opt, &outputs, &status](ActiveLane lane) {
@@ -222,10 +224,6 @@ default_texture3d(BatchedRendererServices* bsr, ustring filename,
     ShadingContext* context = bsg->uniform.context;
     if (!texture_thread_info)
         texture_thread_info = context->texture_thread_info();
-    if (!texture_handle)
-        texture_handle
-            = bsr->texturesys()->get_texture_handle(filename,
-                                                    texture_thread_info);
 
     Mask mask = outputs.mask();
 
@@ -257,6 +255,13 @@ default_texture3d(BatchedRendererServices* bsr, ustring filename,
     opt.conservative_filter = uniform_opt.conservative_filter;
     opt.fill                = uniform_opt.fill;
     opt.missingcolor        = uniform_opt.missingcolor;
+#ifdef OIIO_TEXTURESYSTEM_SUPPORTS_COLORSPACE
+    opt.colortransformid = uniform_opt.colortransformid;
+#endif
+    if (!texture_handle)
+        texture_handle
+            = bsr->texturesys()->get_texture_handle(filename,
+                                                    texture_thread_info, &opt);
 
     const auto& vary_opt = options.varying;
 
@@ -407,10 +412,6 @@ default_environment(BatchedRendererServices* bsr, ustring filename,
     ShadingContext* context = bsg->uniform.context;
     if (!texture_thread_info)
         texture_thread_info = context->texture_thread_info();
-    if (!texture_handle)
-        texture_handle
-            = bsr->texturesys()->get_texture_handle(filename,
-                                                    texture_thread_info);
 
     Mask mask = outputs.mask();
 
@@ -441,6 +442,13 @@ default_environment(BatchedRendererServices* bsr, ustring filename,
     opt.conservative_filter = uniform_opt.conservative_filter;
     opt.fill                = uniform_opt.fill;
     opt.missingcolor        = uniform_opt.missingcolor;
+#ifdef OIIO_TEXTURESYSTEM_SUPPORTS_COLORSPACE
+    opt.colortransformid = uniform_opt.colortransformid;
+#endif
+    if (!texture_handle)
+        texture_handle
+            = bsr->texturesys()->get_texture_handle(filename,
+                                                    texture_thread_info, &opt);
 
     const auto& vary_opt = options.varying;
 
@@ -529,7 +537,7 @@ dispatch_environment(BatchedRendererServices* bsr, ustring filename,
                      Wide<const Vec3> dRdx, Wide<const Vec3> dRdy,
                      BatchedTextureOutputs& outputs)
 {
-    if (bsr->is_overridden_texture3d()) {
+    if (bsr->is_overridden_environment()) {
         return bsr->environment(filename, texture_handle, texture_thread_info,
                                 options, bsg, R, dRdx, dRdy, outputs);
     } else {

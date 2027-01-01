@@ -4,6 +4,11 @@
 
 #pragma once
 
+#include <cstdint>
+#include <unordered_map>
+#include <utility>
+
+#include <OpenImageIO/hash.h>
 #include <OpenImageIO/ustring.h>
 
 #include <OSL/oslexec.h>
@@ -139,7 +144,40 @@ private:
                          OptixProgramGroup* pg);
 
     std::string m_materials_ptx;
-    std::unordered_map<ustringhash, optix::TextureSampler> m_samplers;
+
+    struct TextureKey {
+        ustringhash filename;
+        int cs_id;
+        int subimage;
+        int firstchannel;
+        float fill;
+        TextureOpt::Wrap swrap;
+        TextureOpt::Wrap twrap;
+        TextureOpt::InterpMode interp;
+
+        bool operator==(const TextureKey& other) const
+        {
+            return filename == other.filename && cs_id == other.cs_id
+                   && swrap == other.swrap && twrap == other.twrap
+                   && interp == other.interp && subimage == other.subimage
+                   && firstchannel == other.firstchannel && fill == other.fill;
+        }
+    };
+
+    struct TextureKeyHash {
+        size_t operator()(const TextureKey& key) const
+        {
+            return OIIO::fasthash::fasthash64(
+                { uint64_t(key.filename.hash()), uint64_t(key.cs_id),
+                  uint64_t(key.swrap), uint64_t(key.twrap),
+                  uint64_t(key.interp), uint64_t(key.subimage),
+                  uint64_t(key.firstchannel),
+                  uint64_t(OIIO::bitcast<uint32_t>(key.fill)) });
+        }
+    };
+
+    std::unordered_map<TextureKey, optix::TextureSampler, TextureKeyHash>
+        m_samplers;
 
     // CUdeviceptrs that need to be freed after we are done
     std::vector<CUdeviceptr> m_ptrs_to_free;

@@ -150,6 +150,11 @@ osl_texture_set_stwrap_code(void* opt, int mode)
 }
 
 OSL_SHADEOP OSL_TEXTURE_SET_HOSTDEVICE void
+osl_texture_set_colorspace(void* opt, int id)
+{
+    ((TextureOpt*)opt)->colortransformid = id;
+}
+OSL_SHADEOP OSL_TEXTURE_SET_HOSTDEVICE void
 osl_texture_set_sblur(void* opt, float x)
 {
     ((TextureOpt*)opt)->sblur = x;

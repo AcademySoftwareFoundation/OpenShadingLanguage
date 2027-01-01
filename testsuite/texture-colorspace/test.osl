@@ -3,11 +3,36 @@
 // https://github.com/AcademySoftwareFoundation/OpenShadingLanguage
 
 shader
-test (string filename = "grey.exr",
+test (string greyfile = "grey.exr",
+      string redfile = "red.exr",
+      string working = "",
       output color Cout = 0)
 {
-    Cout = (color)texture (filename, u, v);
+    printf("working space: %s\n", working);
+    
+    Cout = (color) texture(greyfile, u, v);
     printf("color space - none specified: %g\n", Cout);
-    Cout = (color)texture (filename, u, v, "colorspace", "sRGB");
+
+    Cout = (color) texture(greyfile, u, v, "colorspace", "sRGB");
     printf("color space - sRGB: %g\n", Cout);
+
+    Cout = (color) texture(greyfile, u, v, "colorspace", "ACEScct");
+    printf("color space - ACEScct: %g\n", Cout);
+
+    // RED TESTS 
+    Cout = (color) texture(redfile, u, v);
+    printf("red, color space - none specified: %.3f\n", Cout);
+
+    Cout = (color) texture(redfile, u, v, "colorspace", "lin_rec709");
+    printf("red, color space - lin_rec709: %.3f\n", Cout);
+
+    Cout = (color) texture(redfile, u, v, "colorspace", "ACES2065-1");
+    printf("red, color space - ACES2065-1: %.3f\n", Cout);
+
+    Cout = (color) texture(redfile, u, v, "colorspace", "ACEScg");
+    printf("red, color space - ACEScg: %.3f\n", Cout);
+
+    // Will leave the read untouched and will report error
+    Cout = (color) texture(greyfile, u, v, "colorspace", "NONEXISTENT");
+    printf("color space - NONEXISTENT: %g\n", Cout);
 }

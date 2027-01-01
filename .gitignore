@@ -4,6 +4,7 @@
 
 dist
 build
+/ext/
 *~
 \#*\#
 *.pyc

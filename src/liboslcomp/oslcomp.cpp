@@ -358,12 +358,10 @@ find_stdoslpath(const std::vector<std::string>& includepaths)
             return ustring(path);
     }
 
-    // If that doesn't work, look in a bunch of likely places.
-
-    std::string install_loc
-        = OIIO::Strutil::fmt::format("{}/stdosl.h", OSL_SHADER_INSTALL_DIR);
-    if (OIIO::Filesystem::exists(install_loc))
-        return ustring(install_loc);
+    // If that doesn't work, look in a bunch of likely places.  Prefer paths
+    // relative to the running executable over the configure-time install
+    // prefix so that a relocated install tree is found even if the original
+    // prefix still exists on the build machine.
 
     std::string myprefix = OIIO::Filesystem::parent_path(
         OIIO::Filesystem::parent_path(OIIO::Sysutil::this_program_path()));
@@ -387,6 +385,13 @@ find_stdoslpath(const std::vector<std::string>& includepaths)
             }
         }
     }
+
+    // Fall back to the configure-time install location last, so it does not
+    // take precedence over a relocated package.
+    std::string install_loc
+        = OIIO::Strutil::fmt::format("{}/stdosl.h", OSL_SHADER_INSTALL_DIR);
+    if (OIIO::Filesystem::exists(install_loc))
+        return ustring(install_loc);
 
     // Try looking for "oslc" binary in the $PATH (in case the executable
     // running this code is not the actual oslc), and if so, look in places

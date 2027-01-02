@@ -65,6 +65,7 @@ enum class TargetISA {
     AVX512_noFMA,
     HOST,
     NVPTX,
+    NEON,
     COUNT
 };
 

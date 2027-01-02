@@ -558,6 +558,32 @@ const char*
     = "b4_SSE2_";
 #endif
 
+#ifdef __OSL_SUPPORTS_b4_NEON
+template<>
+const NameAndSignature
+    ConcreteTargetLibraryHelper<4, TargetISA::NEON>::library_functions[] = {
+#    define DECL_INDIRECT(name, signature) \
+        NameAndSignature { #name, signature },
+#    define DECL(name, signature) DECL_INDIRECT(name, signature)
+#    define __OSL_WIDTH           4
+#    define __OSL_TARGET_ISA      NEON
+// Don't allow order of xmacro includes be rearranged
+// clang-format off
+#    include "wide/define_opname_macros.h"
+#    include "builtindecl_wide_xmacro.h"
+#    include "wide/undef_opname_macros.h"
+// clang-format on
+#    undef __OSL_TARGET_ISA
+#    undef __OSL_WIDTH
+#    undef DECL
+#    undef DECL_INDIRECT
+    };
+template<>
+const char*
+    ConcreteTargetLibraryHelper<4, TargetISA::NEON>::library_selector_string
+    = "b4_NEON_";
+#endif
+
 
 
 std::unique_ptr<BatchedBackendLLVM::TargetLibraryHelper>
@@ -619,6 +645,11 @@ BatchedBackendLLVM::TargetLibraryHelper::build(ShadingContext* context,
         case TargetISA::x64:
             return RetType(
                 new ConcreteTargetLibraryHelper<4, TargetISA::x64>());
+#endif
+#ifdef __OSL_SUPPORTS_b4_NEON
+        case TargetISA::NEON:
+            return RetType(
+                new ConcreteTargetLibraryHelper<4, TargetISA::NEON>());
 #endif
         default: break;
         }

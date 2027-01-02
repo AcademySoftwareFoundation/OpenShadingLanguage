@@ -14,9 +14,9 @@ test_transform_u_matrix_v_normal (
     normal v2 = normal(v, u, v-u);
     
     matrix M = matrix(
-        val*0.1, val*0.125, val*0.150, val*0.175,
-        val*0.2, val*0.225, val*0.250, val*0.275,
-        val*0.3, val*0.325, val*0.350, val*0.375,
+        val*1.1, val*0.125, val*0.150, val*0.175,
+        val*0.2, val*1.225, val*0.250, val*0.275,
+        val*0.3, val*0.325, val*1.350, val*0.375,
         val*0.4, val*0.425, val*0.450, val*0.475);
     normal tv = transform(M, v1);
     normal tv2 = tv*transform(M*2, v1);

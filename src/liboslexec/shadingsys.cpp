@@ -649,6 +649,21 @@ ShadingSystem::configure_batch_execution_at(int width)
                 break;
             }
             // fallthrough
+        case TargetISA::NEON:
+#    ifdef __OSL_SUPPORTS_b4_NEON
+            if (LLVM_Util::supports_isa(TargetISA::NEON)) {
+                if (!target_requested)
+                    m_impl->attribute("llvm_jit_target",
+                                      LLVM_Util::target_isa_name(
+                                          TargetISA::NEON));
+                m_impl->attribute("llvm_jit_fma", 0);
+                return true;
+            }
+#    endif
+            if (target_requested) {
+                break;
+            }
+            // fallthrough
         default: return false;
         };
         return false;
@@ -1691,6 +1706,9 @@ osl_batched_targets(bool hw_only)
     };
 #ifdef __OSL_SUPPORTS_b4_SSE2
     add("b4_SSE2", TargetISA::x64);
+#endif
+#ifdef __OSL_SUPPORTS_b4_NEON
+    add("b4_NEON", TargetISA::NEON);
 #endif
 #ifdef __OSL_SUPPORTS_b8_AVX
     add("b8_AVX", TargetISA::AVX);
